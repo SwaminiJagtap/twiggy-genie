@@ -1,0 +1,35 @@
+
+/* Global reset */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #fffaf6;
+  overflow-x: hidden;
+}
+
+#root {
+  max-width: none;
+  text-align: left;
+}
+
+/* Full screen application */
+.app-container {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+}
