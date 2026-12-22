@@ -6,6 +6,11 @@ import authRoutes from "./routes/authRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import simulatorRoutes from "./routes/simulatorRoutes.js";
+import {
+  createMcpServer,
+  createMcpTransport,
+  verifyMcpToken
+} from "./mcp/mcpServer.js";
 
 const app = express();
 const PORT = 5000;
@@ -27,6 +32,48 @@ app.use("/api/auth", authRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/simulator", simulatorRoutes);
+
+// MCP Streamable HTTP endpoint
+app.post("/mcp", async (req, res) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication token is required."
+      });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid authentication token."
+      });
+    }
+
+   const userId = verifyMcpToken(token);
+
+const mcpServer = createMcpServer(userId);
+const transport = createMcpTransport();
+
+await mcpServer.connect(transport);
+
+    await transport.handleRequest(req, res, req.body);
+
+  } catch (error) {
+    console.error("MCP request error:", error);
+
+    if (!res.headersSent) {
+      res.status(401).json({
+        success: false,
+        message: "Invalid or expired authentication token."
+      });
+    }
+  }
+});
 
 app.listen(PORT, () => {
   console.log(`Twiggy Genie server running on port ${PORT}`);

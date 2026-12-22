@@ -10,7 +10,7 @@ router.post("/preview", authenticateToken, async (req, res) => {
   try {
     const userId = (req as any).userId;
 
-    // Get the user's active cart
+    // Get active cart
     const { data: cart, error: cartError } = await supabase
       .from("carts")
       .select("id")
@@ -27,7 +27,7 @@ router.post("/preview", authenticateToken, async (req, res) => {
       });
     }
 
-    // Get cart items and their dish details
+    // Get cart items and official dish details
     const { data: items, error: itemsError } = await supabase
       .from("cart_items")
       .select(`
@@ -36,10 +36,13 @@ router.post("/preview", authenticateToken, async (req, res) => {
         quantity,
         unit_price,
         dishes (
+          id,
           name,
           price,
-          is_available,
-          restaurant_id
+          restaurant_id,
+          veg_type,
+          allergens,
+          prep_minutes
         )
       `)
       .eq("cart_id", cart.id);
@@ -53,13 +56,60 @@ router.post("/preview", authenticateToken, async (req, res) => {
       });
     }
 
-    // Calculate total amount
+    // Check dish prices and collect restaurant IDs
+    const restaurantIds = new Set<string>();
+
+    for (const item of items) {
+      const dish = item.dishes as any;
+
+      if (!dish) {
+        return res.status(400).json({
+          success: false,
+          message: `Dish ${item.dish_id} was not found.`
+        });
+      }
+
+      if (Number(item.unit_price) !== Number(dish.price)) {
+        return res.status(400).json({
+          success: false,
+          message: "A dish price has changed. Please update your cart and preview again.",
+          dishId: item.dish_id,
+          oldPrice: item.unit_price,
+          currentPrice: dish.price
+        });
+      }
+
+      restaurantIds.add(dish.restaurant_id);
+    }
+
+    // Check that all restaurants are open
+    const { data: restaurants, error: restaurantError } = await supabase
+      .from("restaurants")
+      .select("id, name, is_open")
+      .in("id", Array.from(restaurantIds));
+
+    if (restaurantError) throw restaurantError;
+
+    const closedRestaurant = restaurants?.find(
+      (restaurant) => !restaurant.is_open
+    );
+
+    if (closedRestaurant) {
+      return res.status(400).json({
+        success: false,
+        message: `${closedRestaurant.name} is currently closed.`,
+        restaurantId: closedRestaurant.id
+      });
+    }
+
+    // Calculate order total
     const totalAmount = items.reduce(
-      (total, item) => total + item.quantity * item.unit_price,
+      (total, item) =>
+        total + Number(item.quantity) * Number(item.unit_price),
       0
     );
 
-    // Get user budget and delivery address
+    // Get user profile
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
       .select("budget, city, delivery_address")
@@ -68,8 +118,22 @@ router.post("/preview", authenticateToken, async (req, res) => {
 
     if (profileError) throw profileError;
 
-    // Check budget
-    if (totalAmount > profile.budget) {
+    // Validate delivery address
+    if (
+      !profile.delivery_address ||
+      profile.delivery_address.trim() === ""
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please add your delivery address before placing an order."
+      });
+    }
+
+    // Check budget when configured
+    if (
+      profile.budget !== null &&
+      totalAmount > Number(profile.budget)
+    ) {
       return res.status(400).json({
         success: false,
         message: "Order total exceeds your budget.",
@@ -95,10 +159,10 @@ router.post("/preview", authenticateToken, async (req, res) => {
             cartItemId: item.id,
             dishId: item.dish_id,
             quantity: item.quantity,
-            unitPrice: item.unit_price
+            unitPrice: Number(item.unit_price)
           }))
         })
-        .select()
+        .select("id, expires_at")
         .single();
 
     if (confirmationError) throw confirmationError;
@@ -111,7 +175,7 @@ router.post("/preview", authenticateToken, async (req, res) => {
       budget: profile.budget,
       deliveryAddress: profile.delivery_address,
       confirmationId: confirmation.id,
-      expiresAt
+      expiresAt: confirmation.expires_at
     });
 
   } catch (error) {
@@ -158,7 +222,12 @@ router.post("/place", authenticateToken, async (req, res) => {
       if (
         message.includes("Confirmation already used") ||
         message.includes("expired") ||
-        message.includes("Invalid confirmation")
+        message.includes("Invalid confirmation") ||
+        message.includes("budget") ||
+        message.includes("Delivery address") ||
+        message.includes("restaurant") ||
+        message.includes("price") ||
+        message.includes("Cart changed")
       ) {
         return res.status(400).json({
           success: false,
