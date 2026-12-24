@@ -12,6 +12,67 @@ export function createMcpServer(userId: string) {
     version: "1.0.0"
   });
 
+  // Get the authenticated user's active cart
+  async function getActiveCart() {
+    const { data: cart, error } = await supabase
+      .from("carts")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (error) throw error;
+    return cart;
+  }
+
+  // Invalidate previous order previews after cart changes.
+  // userId is already available from the parent function.
+  async function invalidateCartConfirmations(
+    cartId: string
+  ): Promise<void> {
+    const { data: confirmations, error: fetchError } = await supabase
+      .from("order_confirmations")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("cart_id", cartId);
+
+    if (fetchError) {
+      throw new Error(
+        `Failed to fetch order confirmations: ${fetchError.message}`
+      );
+    }
+
+    if (!confirmations || confirmations.length === 0) {
+      return;
+    }
+
+    const confirmationIds = confirmations.map((item) => item.id);
+
+    // Clear foreign-key references before deleting confirmations.
+    const { error: updateError } = await supabase
+      .from("chat_sessions")
+      .update({ pending_confirmation_id: null })
+      .eq("user_id", userId)
+      .in("pending_confirmation_id", confirmationIds);
+
+    if (updateError) {
+      throw new Error(
+        `Failed to clear pending confirmations: ${updateError.message}`
+      );
+    }
+
+    const { error: deleteError } = await supabase
+      .from("order_confirmations")
+      .delete()
+      .in("id", confirmationIds);
+
+    if (deleteError) {
+      throw new Error(
+        `Failed to delete old confirmations: ${deleteError.message}`
+      );
+    }
+  }
+
   // TOOL 1: Search Restaurants
   server.registerTool(
     "search_restaurants",
@@ -35,13 +96,9 @@ export function createMcpServer(userId: string) {
           maxPriceBand !== undefined &&
           minPriceBand > maxPriceBand
         ) {
-          return {
-            isError: true,
-            content: [{
-              type: "text",
-              text: "Minimum price band cannot exceed maximum price band."
-            }]
-          };
+          throw new Error(
+            "Minimum price band cannot exceed maximum price band."
+          );
         }
 
         let query = supabase
@@ -75,11 +132,17 @@ export function createMcpServer(userId: string) {
         console.error("MCP restaurant search error:", error);
         return {
           isError: true,
-          content: [{ type: "text", text: "Unable to search restaurants." }]
+          content: [{
+            type: "text",
+            text: error instanceof Error
+              ? error.message
+              : "Unable to search restaurants."
+          }]
         };
       }
     }
   );
+
 
   // TOOL 2: Get Restaurant Menu
   server.registerTool(
@@ -87,7 +150,7 @@ export function createMcpServer(userId: string) {
     {
       title: "Get Restaurant Menu",
       description:
-        "Get dishes from a restaurant with optional diet, price, spice and Jain-friendly filters.",
+        "Get dishes from a restaurant. ALWAYS enforce the authenticated user's saved dietary preference. Never return dishes that violate the user's diet. Supports price, spice and Jain-friendly filters.",
       inputSchema: {
         restaurantId: z.string().min(1),
         diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
@@ -98,24 +161,50 @@ export function createMcpServer(userId: string) {
     },
     async ({ restaurantId, diet, maxPrice, maxSpiceLevel, jainFriendly }) => {
       try {
+        // Always read the user's saved dietary preference.
+        const { data: profile, error: profileError } = await supabase
+          .from("user_profiles")
+          .select("diet")
+          .eq("id", userId)
+          .single();
+
+        if (profileError || !profile) {
+          throw new Error("User profile not found.");
+        }
+
+        const userDiet = String(profile.diet || "veg").toLowerCase();
+
+        // Never allow Gemini's optional diet argument to override the profile.
         let query = supabase
           .from("dishes")
           .select("*")
           .eq("restaurant_id", restaurantId.trim());
 
-        if (diet === "veg") {
+        if (userDiet === "veg") {
           query = query.eq("veg_type", "veg");
-        } else if (diet === "nonveg") {
+        } else if (userDiet === "nonveg") {
           query = query.eq("veg_type", "nonveg");
-        } else if (diet === "jain") {
-          query = query.eq("veg_type", "veg").eq("jain_friendly", true);
-        } else if (diet === "eggetarian") {
+        } else if (userDiet === "jain") {
+          query = query
+            .eq("veg_type", "veg")
+            .eq("jain_friendly", true);
+        } else if (userDiet === "eggetarian") {
           query = query.in("veg_type", ["veg", "egg"]);
+        } else {
+          throw new Error("Invalid dietary preference in user profile.");
         }
 
-        if (maxPrice !== undefined) query = query.lte("price", maxPrice);
-        if (maxSpiceLevel !== undefined) query = query.lte("spice_level", maxSpiceLevel);
-        if (jainFriendly !== undefined) query = query.eq("jain_friendly", jainFriendly);
+        if (maxPrice !== undefined) {
+          query = query.lte("price", maxPrice);
+        }
+
+        if (maxSpiceLevel !== undefined) {
+          query = query.lte("spice_level", maxSpiceLevel);
+        }
+
+        if (jainFriendly !== undefined) {
+          query = query.eq("jain_friendly", jainFriendly);
+        }
 
         const { data, error } = await query.order("rating", {
           ascending: false
@@ -129,6 +218,7 @@ export function createMcpServer(userId: string) {
             text: JSON.stringify({
               success: true,
               restaurantId,
+              appliedDiet: userDiet,
               count: data.length,
               dishes: data
             }, null, 2)
@@ -136,21 +226,28 @@ export function createMcpServer(userId: string) {
         };
       } catch (error) {
         console.error("MCP menu search error:", error);
+
         return {
           isError: true,
-          content: [{ type: "text", text: "Unable to fetch restaurant menu." }]
+          content: [{
+            type: "text",
+            text: error instanceof Error
+              ? error.message
+              : "Unable to fetch restaurant menu."
+          }]
         };
       }
     }
   );
 
-  // TOOL 3: Add Dish to Authenticated User's Cart
+
+  // TOOL 3: Add Dish to Cart
   server.registerTool(
     "add_to_cart",
     {
       title: "Add to Cart",
       description:
-        "Add a dish to the authenticated user's cart after checking diet, allergens, restaurant availability and budget.",
+        "Add a dish to the authenticated user's cart. Check diet, allergens, restaurant availability, single-restaurant cart rule and budget. Adding the same dish again increases its quantity.",
       inputSchema: {
         dishId: z.string().min(1),
         quantity: z.number().int().min(1).max(20)
@@ -158,7 +255,6 @@ export function createMcpServer(userId: string) {
     },
     async ({ dishId, quantity }) => {
       try {
-        // Get user profile
         const { data: profile, error: profileError } = await supabase
           .from("user_profiles")
           .select("id, diet, allergens, budget")
@@ -169,7 +265,6 @@ export function createMcpServer(userId: string) {
           throw new Error("User profile not found.");
         }
 
-        // Get selected dish
         const { data: dish, error: dishError } = await supabase
           .from("dishes")
           .select("*")
@@ -180,7 +275,6 @@ export function createMcpServer(userId: string) {
           throw new Error("Dish not found.");
         }
 
-        // Check restaurant availability
         const { data: restaurant, error: restaurantError } = await supabase
           .from("restaurants")
           .select("id, name, is_open")
@@ -195,7 +289,6 @@ export function createMcpServer(userId: string) {
           throw new Error("This restaurant is currently closed.");
         }
 
-        // Check dietary preference
         const dietAllowed =
           profile.diet === "nonveg"
             ? dish.veg_type === "nonveg"
@@ -209,7 +302,6 @@ export function createMcpServer(userId: string) {
           throw new Error("This dish does not match your dietary preference.");
         }
 
-        // Check allergens
         const userAllergens = (profile.allergens || []).map(
           (item: string) => item.toLowerCase()
         );
@@ -228,15 +320,7 @@ export function createMcpServer(userId: string) {
           );
         }
 
-        // Get or create active cart
-        let { data: cart, error: cartError } = await supabase
-          .from("carts")
-          .select("id")
-          .eq("user_id", userId)
-          .eq("status", "active")
-          .maybeSingle();
-
-        if (cartError) throw cartError;
+        let cart = await getActiveCart();
 
         if (!cart) {
           const { data: newCart, error: createCartError } = await supabase
@@ -252,7 +336,6 @@ export function createMcpServer(userId: string) {
           cart = newCart;
         }
 
-        // Calculate updated cart total
         const { data: existingItems, error: itemsError } = await supabase
           .from("cart_items")
           .select("dish_id, quantity")
@@ -260,68 +343,78 @@ export function createMcpServer(userId: string) {
 
         if (itemsError) throw itemsError;
 
-        const existingQuantity =
-          existingItems.find((item) => item.dish_id === dishId)?.quantity || 0;
-
-        const requestedTotal =
-          (existingQuantity + quantity) * Number(dish.price);
-
-        const otherItemsTotal = existingItems
-          .filter((item) => item.dish_id !== dishId)
-          .reduce((sum, item) => sum + Number(item.quantity), 0);
-
-        const otherDishIds = existingItems
+        const existingDishIds = (existingItems || [])
           .filter((item) => item.dish_id !== dishId)
           .map((item) => item.dish_id);
 
+        if (existingDishIds.length > 0) {
+          const { data: existingDishes, error: existingDishesError } =
+            await supabase
+              .from("dishes")
+              .select("id, restaurant_id")
+              .in("id", existingDishIds);
+
+          if (existingDishesError) throw existingDishesError;
+
+          const hasDifferentRestaurant = (existingDishes || []).some(
+            (item) => item.restaurant_id !== dish.restaurant_id
+          );
+
+          if (hasDifferentRestaurant) {
+            throw new Error(
+              "Your cart already contains items from another restaurant. Please clear your cart before ordering from this restaurant."
+            );
+          }
+        }
+
+        const existingQuantity =
+          (existingItems || []).find(
+            (item) => item.dish_id === dishId
+          )?.quantity || 0;
+
         let otherItemsAmount = 0;
 
-        if (otherDishIds.length > 0) {
+        if (existingDishIds.length > 0) {
           const { data: otherDishes, error: otherDishesError } = await supabase
             .from("dishes")
             .select("id, price")
-            .in("id", otherDishIds);
+            .in("id", existingDishIds);
 
           if (otherDishesError) throw otherDishesError;
 
           const quantityMap = new Map(
-            existingItems.map((item) => [item.dish_id, Number(item.quantity)])
+            (existingItems || []).map((item) => [
+              item.dish_id,
+              Number(item.quantity)
+            ])
           );
 
-          otherItemsAmount = otherDishes.reduce(
+          otherItemsAmount = (otherDishes || []).reduce(
             (sum, item) =>
               sum + Number(item.price) * (quantityMap.get(item.id) || 0),
             0
           );
         }
 
-        const newCartTotal = requestedTotal + otherItemsAmount;
+        const newQuantity = Number(existingQuantity) + quantity;
+        const newCartTotal =
+          newQuantity * Number(dish.price) + otherItemsAmount;
 
         if (
           profile.budget !== null &&
           newCartTotal > Number(profile.budget)
         ) {
-          return {
-            isError: true,
-            content: [{
-              type: "text",
-              text: JSON.stringify({
-                success: false,
-                message: "Adding this dish would exceed your budget.",
-                budget: Number(profile.budget),
-                requestedTotal: newCartTotal
-              }, null, 2)
-            }]
-          };
+          throw new Error(
+            `Adding this dish would exceed your budget of ₹${Number(profile.budget)}.`
+          );
         }
 
-        // Add or update cart item
         const { data: cartItem, error: addError } = await supabase
           .from("cart_items")
           .upsert({
             cart_id: cart.id,
             dish_id: dishId,
-            quantity: existingQuantity + quantity,
+            quantity: newQuantity,
             unit_price: dish.price
           }, {
             onConflict: "cart_id,dish_id"
@@ -330,6 +423,8 @@ export function createMcpServer(userId: string) {
           .single();
 
         if (addError) throw addError;
+
+        await invalidateCartConfirmations(cart.id);
 
         return {
           content: [{
@@ -347,7 +442,6 @@ export function createMcpServer(userId: string) {
         };
       } catch (error) {
         console.error("MCP add to cart error:", error);
-
         return {
           isError: true,
           content: [{
@@ -361,7 +455,7 @@ export function createMcpServer(userId: string) {
     }
   );
 
-  // TOOL 4: View Authenticated User's Cart
+  // TOOL 4: View Cart
   server.registerTool(
     "view_cart",
     {
@@ -372,17 +466,8 @@ export function createMcpServer(userId: string) {
     },
     async () => {
       try {
-        // Find the user's active cart
-        const { data: cart, error: cartError } = await supabase
-          .from("carts")
-          .select("id, status, created_at")
-          .eq("user_id", userId)
-          .eq("status", "active")
-          .maybeSingle();
+        const cart = await getActiveCart();
 
-        if (cartError) throw cartError;
-
-        // Return an empty cart if no active cart exists
         if (!cart) {
           return {
             content: [{
@@ -398,7 +483,6 @@ export function createMcpServer(userId: string) {
           };
         }
 
-        // Get items from the active cart
         const { data: cartItems, error: itemsError } = await supabase
           .from("cart_items")
           .select("dish_id, quantity, unit_price")
@@ -422,7 +506,6 @@ export function createMcpServer(userId: string) {
           };
         }
 
-        // Fetch dish details
         const dishIds = cartItems.map((item) => item.dish_id);
 
         const { data: dishes, error: dishesError } = await supabase
@@ -432,9 +515,10 @@ export function createMcpServer(userId: string) {
 
         if (dishesError) throw dishesError;
 
-        // Combine cart items with dish details
         const items = cartItems.map((item) => {
-          const dish = dishes.find((d) => d.id === item.dish_id);
+          const dish = (dishes || []).find(
+            (d) => d.id === item.dish_id
+          );
 
           return {
             dishId: item.dish_id,
@@ -453,7 +537,7 @@ export function createMcpServer(userId: string) {
         );
 
         const itemCount = items.reduce(
-          (total, item) => total + item.quantity,
+          (total, item) => total + Number(item.quantity),
           0
         );
 
@@ -464,17 +548,14 @@ export function createMcpServer(userId: string) {
               success: true,
               message: "Cart retrieved successfully.",
               cartId: cart.id,
-              status: cart.status,
               items,
               itemCount,
               totalAmount
             }, null, 2)
           }]
         };
-
       } catch (error) {
         console.error("MCP view cart error:", error);
-
         return {
           isError: true,
           content: [{
@@ -488,7 +569,238 @@ export function createMcpServer(userId: string) {
     }
   );
 
-  // TOOL 5: Preview Order and Create a Short-Lived Confirmation
+  // TOOL 5: Update Exact Cart Quantity
+  server.registerTool(
+    "update_cart_quantity",
+    {
+      title: "Update Cart Quantity",
+      description:
+        "Set the exact quantity of a dish in the cart. Use the current quantity minus one when the user asks to remove one item. Set quantity to zero to remove the dish completely.",
+      inputSchema: {
+        dishId: z.string().min(1),
+        quantity: z.number().int().min(0).max(20)
+      }
+    },
+    async ({ dishId, quantity }) => {
+      try {
+        const cart = await getActiveCart();
+        if (!cart) throw new Error("Your cart is empty.");
+
+        const { data: cartItem, error: itemError } = await supabase
+          .from("cart_items")
+          .select("id, dish_id, quantity, unit_price")
+          .eq("cart_id", cart.id)
+          .eq("dish_id", dishId)
+          .maybeSingle();
+
+        if (itemError) throw itemError;
+        if (!cartItem) throw new Error("This dish is not in your cart.");
+
+        if (quantity === 0) {
+          const { error: deleteError } = await supabase
+            .from("cart_items")
+            .delete()
+            .eq("id", cartItem.id)
+            .eq("cart_id", cart.id);
+
+          if (deleteError) throw deleteError;
+        } else {
+          const { data: profile, error: profileError } = await supabase
+            .from("user_profiles")
+            .select("budget")
+            .eq("id", userId)
+            .single();
+
+          if (profileError || !profile) {
+            throw new Error("User profile not found.");
+          }
+
+          const { data: otherItems, error: otherItemsError } = await supabase
+            .from("cart_items")
+            .select("dish_id, quantity, unit_price")
+            .eq("cart_id", cart.id)
+            .neq("dish_id", dishId);
+
+          if (otherItemsError) throw otherItemsError;
+
+          const otherTotal = (otherItems || []).reduce(
+            (sum, item) =>
+              sum + Number(item.unit_price) * Number(item.quantity),
+            0
+          );
+
+          const newTotal =
+            otherTotal + Number(cartItem.unit_price) * quantity;
+
+          if (
+            profile.budget !== null &&
+            newTotal > Number(profile.budget)
+          ) {
+            throw new Error("This quantity would exceed your budget.");
+          }
+
+          const { error: updateError } = await supabase
+            .from("cart_items")
+            .update({ quantity })
+            .eq("id", cartItem.id)
+            .eq("cart_id", cart.id);
+
+          if (updateError) throw updateError;
+        }
+
+        await invalidateCartConfirmations(cart.id);
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              success: true,
+              message: quantity === 0
+                ? "Dish removed from cart."
+                : "Cart quantity updated successfully.",
+              dishId,
+              quantity
+            }, null, 2)
+          }]
+        };
+      } catch (error) {
+        console.error("MCP update cart quantity error:", error);
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: error instanceof Error
+              ? error.message
+              : "Unable to update cart quantity."
+          }]
+        };
+      }
+    }
+  );
+
+  // TOOL 6: Remove Entire Dish Entry from Cart
+  server.registerTool(
+    "remove_from_cart",
+    {
+      title: "Remove from Cart",
+      description:
+        "Remove a dish and all its units from the authenticated user's cart. To remove only one unit, use update_cart_quantity with the current quantity minus one.",
+      inputSchema: {
+        dishId: z.string().min(1)
+      }
+    },
+    async ({ dishId }) => {
+      try {
+        const cart = await getActiveCart();
+        if (!cart) throw new Error("Your cart is empty.");
+
+        const { data: cartItem, error: itemError } = await supabase
+          .from("cart_items")
+          .select("id")
+          .eq("cart_id", cart.id)
+          .eq("dish_id", dishId)
+          .maybeSingle();
+
+        if (itemError) throw itemError;
+        if (!cartItem) throw new Error("This dish is not in your cart.");
+
+        const { error: deleteError } = await supabase
+          .from("cart_items")
+          .delete()
+          .eq("id", cartItem.id)
+          .eq("cart_id", cart.id);
+
+        if (deleteError) throw deleteError;
+
+        await invalidateCartConfirmations(cart.id);
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              success: true,
+              message: "Dish removed from cart successfully.",
+              dishId
+            }, null, 2)
+          }]
+        };
+      } catch (error) {
+        console.error("MCP remove from cart error:", error);
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: error instanceof Error
+              ? error.message
+              : "Unable to remove dish from cart."
+          }]
+        };
+      }
+    }
+  );
+
+  // TOOL 7: Clear Entire Cart
+  server.registerTool(
+    "clear_cart",
+    {
+      title: "Clear Cart",
+      description:
+        "Remove every dish from the authenticated user's active cart. Use only when the user explicitly asks to empty or clear the cart.",
+      inputSchema: {}
+    },
+    async () => {
+      try {
+        const cart = await getActiveCart();
+
+        if (!cart) {
+          return {
+            content: [{
+              type: "text",
+              text: JSON.stringify({
+                success: true,
+                message: "Your cart is already empty."
+              }, null, 2)
+            }]
+          };
+        }
+
+        const { error: deleteError } = await supabase
+          .from("cart_items")
+          .delete()
+          .eq("cart_id", cart.id);
+
+        if (deleteError) throw deleteError;
+
+        await invalidateCartConfirmations(cart.id);
+
+        return {
+          content: [{
+            type: "text",
+            text: JSON.stringify({
+              success: true,
+              message: "Your cart has been cleared successfully.",
+              cartId: cart.id,
+              items: [],
+              totalAmount: 0
+            }, null, 2)
+          }]
+        };
+      } catch (error) {
+        console.error("MCP clear cart error:", error);
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: error instanceof Error
+              ? error.message
+              : "Unable to clear cart."
+          }]
+        };
+      }
+    }
+  );
+
+  // TOOL 8: Preview Order
   server.registerTool(
     "preview_order",
     {
@@ -499,10 +811,9 @@ export function createMcpServer(userId: string) {
     },
     async () => {
       try {
-        // Load the user's profile and delivery address
         const { data: profile, error: profileError } = await supabase
           .from("user_profiles")
-          .select("id, diet, allergens, budget, delivery_address")
+          .select("id, diet, allergens, budget")
           .eq("id", userId)
           .single();
 
@@ -510,43 +821,88 @@ export function createMcpServer(userId: string) {
           throw new Error("User profile not found.");
         }
 
-        if (!profile.delivery_address?.trim()) {
-          throw new Error("Please add a delivery address before previewing your order.");
-        }
-
-        // Find the authenticated user's active cart
-        const { data: cart, error: cartError } = await supabase
-          .from("carts")
-          .select("id, status")
+        const { data: savedAddress, error: addressError } = await supabase
+          .from("user_addresses")
+          .select(`
+            id,
+            address_type,
+            recipient_name,
+            phone,
+            house_number,
+            building_name,
+            street_area,
+            landmark,
+            city,
+            state,
+            pincode,
+            is_default
+          `)
           .eq("user_id", userId)
-          .eq("status", "active")
+          .eq("is_default", true)
           .maybeSingle();
 
-        if (cartError) throw cartError;
+        if (addressError) throw addressError;
+
+        if (!savedAddress) {
+          throw new Error(
+            "No default delivery address found. Please set a default address in your profile."
+          );
+        }
+
+        const deliveryAddress = [
+          savedAddress.recipient_name,
+          savedAddress.phone,
+          savedAddress.house_number,
+          savedAddress.building_name,
+          savedAddress.street_area,
+          savedAddress.landmark,
+          savedAddress.city,
+          savedAddress.state,
+          savedAddress.pincode
+        ]
+          .filter(Boolean)
+          .join(", ");
+
+        const cart = await getActiveCart();
+
         if (!cart) throw new Error("Your cart is empty.");
 
         const { data: cartItems, error: itemsError } = await supabase
           .from("cart_items")
-         .select("id, dish_id, quantity, unit_price")
+          .select("id, dish_id, quantity, unit_price")
           .eq("cart_id", cart.id);
 
         if (itemsError) throw itemsError;
+
         if (!cartItems || cartItems.length === 0) {
           throw new Error("Your cart is empty.");
         }
 
         const dishIds = cartItems.map((item) => item.dish_id);
+
         const { data: dishes, error: dishesError } = await supabase
           .from("dishes")
           .select("id, name, restaurant_id, veg_type, jain_friendly, allergens, price, prep_minutes")
           .in("id", dishIds);
 
         if (dishesError) throw dishesError;
+
         if (!dishes || dishes.length !== cartItems.length) {
-          throw new Error("One or more dishes in your cart are no longer available.");
+          throw new Error(
+            "One or more dishes in your cart are no longer available."
+          );
         }
 
-        const restaurantIds = [...new Set(dishes.map((dish) => dish.restaurant_id))];
+        const restaurantIds = [
+          ...new Set(dishes.map((dish) => dish.restaurant_id))
+        ];
+
+        if (restaurantIds.length !== 1) {
+          throw new Error(
+            "Your cart contains dishes from multiple restaurants. Please clear your cart and add items from only one restaurant."
+          );
+        }
+
         const { data: restaurants, error: restaurantsError } = await supabase
           .from("restaurants")
           .select("id, name, is_open")
@@ -555,7 +911,10 @@ export function createMcpServer(userId: string) {
         if (restaurantsError) throw restaurantsError;
 
         const restaurantMap = new Map(
-          (restaurants || []).map((restaurant) => [restaurant.id, restaurant])
+          (restaurants || []).map((restaurant) => [
+            restaurant.id,
+            restaurant
+          ])
         );
 
         const userAllergens = (profile.allergens || []).map(
@@ -563,15 +922,24 @@ export function createMcpServer(userId: string) {
         );
 
         const previewItems = cartItems.map((cartItem) => {
-          const dish = dishes.find((item) => item.id === cartItem.dish_id);
-          if (!dish) throw new Error(`Dish ${cartItem.dish_id} was not found.`);
+          const dish = dishes.find(
+            (item) => item.id === cartItem.dish_id
+          );
+
+          if (!dish) {
+            throw new Error(`Dish ${cartItem.dish_id} was not found.`);
+          }
 
           const restaurant = restaurantMap.get(dish.restaurant_id);
+
           if (!restaurant) {
             throw new Error(`Restaurant for ${dish.name} was not found.`);
           }
+
           if (!restaurant.is_open) {
-            throw new Error(`${restaurant.name} is currently closed and cannot accept orders.`);
+            throw new Error(
+              `${restaurant.name} is currently closed and cannot accept orders.`
+            );
           }
 
           const dietAllowed =
@@ -584,15 +952,19 @@ export function createMcpServer(userId: string) {
                   : dish.veg_type === "veg";
 
           if (!dietAllowed) {
-            throw new Error(`${dish.name} does not match your dietary preference.`);
+            throw new Error(
+              `${dish.name} does not match your dietary preference.`
+            );
           }
 
           const dishAllergens = (dish.allergens || []).map(
             (item: string) => item.toLowerCase()
           );
+
           const matchedAllergens = userAllergens.filter(
             (item: string) => dishAllergens.includes(item)
           );
+
           if (matchedAllergens.length > 0) {
             throw new Error(
               `${dish.name} contains your allergen(s): ${matchedAllergens.join(", ")}.`
@@ -600,11 +972,14 @@ export function createMcpServer(userId: string) {
           }
 
           if (Number(dish.price) !== Number(cartItem.unit_price)) {
-            throw new Error(`${dish.name} price has changed. Please review your cart again.`);
+            throw new Error(
+              `${dish.name} price has changed. Please review your cart again.`
+            );
           }
 
           const unitPrice = Number(cartItem.unit_price);
           const quantity = Number(cartItem.quantity);
+
           return {
             dishId: dish.id,
             dishName: dish.name,
@@ -617,39 +992,50 @@ export function createMcpServer(userId: string) {
           };
         });
 
-        const totalAmount = previewItems.reduce(
+        const subtotal = previewItems.reduce(
           (total, item) => total + item.subtotal,
           0
         );
 
-        if (profile.budget !== null && totalAmount > Number(profile.budget)) {
+        const deliveryFee = previewItems.length > 0 ? 30 : 0;
+        const totalAmount = subtotal + deliveryFee;
+
+        if (
+          profile.budget !== null &&
+          totalAmount > Number(profile.budget)
+        ) {
           throw new Error(
-            `Your cart total of ₹${totalAmount} exceeds your budget of ₹${Number(profile.budget)}.`
+            `Your order total of ₹${totalAmount} (including ₹${deliveryFee} delivery fee) exceeds your budget of ₹${Number(profile.budget)}.`
           );
         }
 
-        // Keep the snapshot stable so placement can verify the cart has not changed.
-     const cartSnapshot = cartItems
-  .map((item) => ({
-    cartItemId: item.id,
-    dishId: item.dish_id,
-    quantity: Number(item.quantity),
-    unitPrice: Number(item.unit_price),
-  }))
-  .sort((a, b) => a.cartItemId.localeCompare(b.cartItemId));
+        const cartSnapshot = cartItems
+          .map((item) => ({
+            cartItemId: item.id,
+            dishId: item.dish_id,
+            quantity: Number(item.quantity),
+            unitPrice: Number(item.unit_price)
+          }))
+          .sort((a, b) =>
+            a.cartItemId.localeCompare(b.cartItemId)
+          );
 
-        const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-        const { data: confirmation, error: confirmationError } = await supabase
-          .from("order_confirmations")
-          .insert({
-            user_id: userId,
-            cart_id: cart.id,
-            total_amount: totalAmount,
-            cart_snapshot: cartSnapshot,
-            expires_at: expiresAt
-          })
-          .select("id, expires_at")
-          .single();
+        const expiresAt = new Date(
+          Date.now() + 10 * 60 * 1000
+        ).toISOString();
+
+        const { data: confirmation, error: confirmationError } =
+          await supabase
+            .from("order_confirmations")
+            .insert({
+              user_id: userId,
+              cart_id: cart.id,
+              total_amount: totalAmount,
+              cart_snapshot: cartSnapshot,
+              expires_at: expiresAt
+            })
+            .select("id, expires_at")
+            .single();
 
         if (confirmationError) throw confirmationError;
 
@@ -658,14 +1044,23 @@ export function createMcpServer(userId: string) {
             type: "text",
             text: JSON.stringify({
               success: true,
-              message: "Order preview created. Please review the details. No order has been placed.",
+              message:
+                "Order preview created. Please review the details. No order has been placed.",
               confirmationId: confirmation.id,
               expiresAt: confirmation.expires_at,
-              deliveryAddress: profile.delivery_address,
+              deliveryAddress,
               items: previewItems,
-              itemCount: previewItems.reduce((total, item) => total + item.quantity, 0),
+              itemCount: previewItems.reduce(
+                (total, item) => total + item.quantity,
+                0
+              ),
+              subtotal,
+              deliveryFee,
               totalAmount,
-              budget: profile.budget === null ? null : Number(profile.budget),
+              budget:
+                profile.budget === null
+                  ? null
+                  : Number(profile.budget),
               estimatedDeliveryMinutes: 30,
               requiresExplicitConfirmation: true
             }, null, 2)
@@ -686,7 +1081,7 @@ export function createMcpServer(userId: string) {
     }
   );
 
-  // TOOL 6: Place Order Using an Explicit, Valid Confirmation
+  // TOOL 9: Place Order
   server.registerTool(
     "place_order",
     {
@@ -699,25 +1094,26 @@ export function createMcpServer(userId: string) {
     },
     async ({ confirmationId }) => {
       try {
-        // The database transaction validates ownership, expiry, cart snapshot,
-        // budget and confirmation reuse before creating the order.
-      const { data, error } = await supabase.rpc(
-  "place_order_transaction",
-  {
-    p_confirmation_id: confirmationId,
-    p_user_id: userId,
-  }
-);
+        const { data, error } = await supabase.rpc(
+          "place_order_transaction",
+          {
+            p_confirmation_id: confirmationId,
+            p_user_id: userId
+          }
+        );
 
         if (error) throw error;
 
         const result = Array.isArray(data) ? data[0] : data;
+
         if (!result) {
           throw new Error("Order placement returned no result.");
         }
 
         if (result.success === false) {
-          throw new Error(result.message || "Order could not be placed.");
+          throw new Error(
+            result.message || "Order could not be placed."
+          );
         }
 
         return {
@@ -745,7 +1141,7 @@ export function createMcpServer(userId: string) {
     }
   );
 
-  // TOOL 7: Track an Order Owned by the Authenticated User
+  // TOOL 10: Track Order
   server.registerTool(
     "track_order",
     {
@@ -802,14 +1198,14 @@ export function createMcpServer(userId: string) {
             type: "text",
             text: error instanceof Error
               ? error.message
-              : "Unable to track your order."
+              : "Unable to retrieve order."
           }]
         };
       }
     }
   );
 
-  // TOOL 8: Cancel an Order Before Preparation Starts
+  // TOOL 11: Cancel Order
   server.registerTool(
     "cancel_order",
     {
@@ -838,31 +1234,39 @@ export function createMcpServer(userId: string) {
           );
         }
 
-        // Conditional update prevents cancelling an order whose status changed
-        // after it was read.
-        const { data: cancelledOrder, error: updateError } = await supabase
-          .from("orders")
-          .update({
-            status: "CANCELLED",
-            updated_at: new Date().toISOString()
-          })
-          .eq("id", orderId)
-          .eq("user_id", userId)
-          .eq("status", order.status)
-          .select("id, status, updated_at")
-          .maybeSingle();
+        const { data: cancelledOrder, error: updateError } =
+          await supabase
+            .from("orders")
+            .update({
+              status: "CANCELLED",
+              updated_at: new Date().toISOString()
+            })
+            .eq("id", orderId)
+            .eq("user_id", userId)
+            .eq("status", order.status)
+            .select("id, status, updated_at")
+            .maybeSingle();
 
         if (updateError) throw updateError;
+
         if (!cancelledOrder) {
-          throw new Error("Order status changed. Please check the order and try again.");
+          throw new Error(
+            "Order status changed. Please check the order and try again."
+          );
         }
 
         const { error: historyError } = await supabase
           .from("order_status_history")
-          .insert({ order_id: orderId, status: "CANCELLED" });
+          .insert({
+            order_id: orderId,
+            status: "CANCELLED"
+          });
 
         if (historyError) {
-          console.error("MCP cancel order history error:", historyError);
+          console.error(
+            "MCP cancel order history error:",
+            historyError
+          );
           throw new Error(
             "Order was cancelled, but its status history could not be recorded. Please contact support."
           );
@@ -886,7 +1290,7 @@ export function createMcpServer(userId: string) {
             type: "text",
             text: error instanceof Error
               ? error.message
-              : "Unable to cancel your order."
+              : "Unable to cancel order."
           }]
         };
       }

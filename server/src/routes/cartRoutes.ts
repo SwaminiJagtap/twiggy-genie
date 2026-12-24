@@ -6,7 +6,11 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 const router = Router();
 
 // Check whether a dish matches the user's diet.
-function isDietCompatible(userDiet: string, dishType: string, jainFriendly: boolean) {
+function isDietCompatible(
+  userDiet: string,
+  dishType: string,
+  jainFriendly: boolean
+) {
   switch (userDiet) {
     case "veg":
       return dishType === "veg";
@@ -85,7 +89,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Get user profile
+    // Get user profile.
     const { data: user, error: userError } = await supabase
       .from("user_profiles")
       .select("id, diet, allergens, budget")
@@ -101,7 +105,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Get dish
+    // Get dish.
     const { data: dish, error: dishError } = await supabase
       .from("dishes")
       .select("*")
@@ -117,7 +121,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Check restaurant availability
+    // Check restaurant availability.
     const { data: restaurant, error: restaurantError } =
       await supabase
         .from("restaurants")
@@ -134,7 +138,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Dietary restriction check
+    // Check dietary restrictions.
     if (
       !isDietCompatible(
         user.diet,
@@ -148,7 +152,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Allergen check (case-insensitive)
+    // Check allergens.
     const userAllergens: string[] = user.allergens ?? [];
     const dishAllergens: string[] = dish.allergens ?? [];
 
@@ -171,10 +175,45 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Get or create cart
+    // Get or create cart.
     const cart = await getOrCreateCart(userId);
 
-    // Check whether the dish already exists in the cart
+    // IMPORTANT: Prevent mixing restaurants in one cart.
+    const { data: currentItems, error: currentItemsError } =
+      await supabase
+        .from("cart_items")
+        .select(`
+          dish_id,
+          dishes (
+            restaurant_id
+          )
+        `)
+        .eq("cart_id", cart.id);
+
+    if (currentItemsError) throw currentItemsError;
+
+    const hasDifferentRestaurant = (currentItems ?? []).some(
+      (item: any) => {
+        const cartDish = Array.isArray(item.dishes)
+          ? item.dishes[0]
+          : item.dishes;
+
+        return (
+          cartDish?.restaurant_id &&
+          cartDish.restaurant_id !== dish.restaurant_id
+        );
+      }
+    );
+
+    if (hasDifferentRestaurant) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Your cart already contains items from another restaurant. Please clear your cart before adding dishes from this restaurant."
+      });
+    }
+
+    // Check whether this dish already exists in the cart.
     const { data: existingItem, error: existingItemError } =
       await supabase
         .from("cart_items")
@@ -188,10 +227,11 @@ router.post("/add", authenticateToken, async (req, res) => {
     const newQuantity =
       (existingItem?.quantity ?? 0) + quantity;
 
-    // Calculate updated cart total
+    // Calculate updated cart total.
     const currentTotal = await getCartTotal(cart.id);
+
     const previousItemTotal = existingItem
-      ? existingItem.quantity * Number(dish.price)
+      ? Number(existingItem.quantity) * Number(dish.price)
       : 0;
 
     const newTotal =
@@ -199,7 +239,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       previousItemTotal +
       newQuantity * Number(dish.price);
 
-    // Budget check
+    // Check budget.
     if (
       user.budget !== null &&
       user.budget !== undefined &&
@@ -214,7 +254,7 @@ router.post("/add", authenticateToken, async (req, res) => {
       });
     }
 
-    // Insert new item or update existing item
+    // Insert new item or update existing item.
     let cartItem;
     let itemError;
 
@@ -267,7 +307,7 @@ router.post("/add", authenticateToken, async (req, res) => {
   }
 });
 
-// GET: View active cart
+// GET: View active cart.
 router.get("/", authenticateToken, async (req, res) => {
   try {
     const userId = (req as any).userId;
@@ -317,15 +357,16 @@ router.get("/", authenticateToken, async (req, res) => {
 
     const totalAmount = (items ?? []).reduce(
       (total, item) =>
-        total + item.quantity * Number(item.unit_price),
+        total +
+        Number(item.quantity) * Number(item.unit_price),
       0
     );
 
     return res.status(200).json({
       success: true,
       cartId: cart.id,
-      itemCount: items.length,
-      items,
+      itemCount: items?.length ?? 0,
+      items: items ?? [],
       totalAmount
     });
 
@@ -339,7 +380,7 @@ router.get("/", authenticateToken, async (req, res) => {
   }
 });
 
-// PATCH: Update cart item quantity
+// PATCH: Update cart item quantity.
 router.patch("/update", authenticateToken, async (req, res) => {
   try {
     const userId = (req as any).userId;
@@ -357,7 +398,7 @@ router.patch("/update", authenticateToken, async (req, res) => {
       });
     }
 
-    // Get user profile
+    // Get user profile.
     const { data: user, error: userError } = await supabase
       .from("user_profiles")
       .select("budget")
@@ -373,7 +414,7 @@ router.patch("/update", authenticateToken, async (req, res) => {
       });
     }
 
-    // Find active cart
+    // Find active cart.
     const { data: cart, error: cartError } = await supabase
       .from("carts")
       .select("id")
@@ -390,7 +431,7 @@ router.patch("/update", authenticateToken, async (req, res) => {
       });
     }
 
-    // Verify cart item ownership
+    // Verify cart item ownership.
     const { data: cartItem, error: itemError } = await supabase
       .from("cart_items")
       .select("id, cart_id, quantity, unit_price")
@@ -407,14 +448,15 @@ router.patch("/update", authenticateToken, async (req, res) => {
       });
     }
 
-    // Check updated cart total
+    // Calculate updated cart total.
     const currentTotal = await getCartTotal(cart.id);
 
     const newTotal =
       currentTotal -
-      cartItem.quantity * Number(cartItem.unit_price) +
+      Number(cartItem.quantity) * Number(cartItem.unit_price) +
       quantity * Number(cartItem.unit_price);
 
+    // Check budget.
     if (
       user.budget !== null &&
       user.budget !== undefined &&
@@ -457,7 +499,7 @@ router.patch("/update", authenticateToken, async (req, res) => {
   }
 });
 
-// DELETE: Remove item from cart
+// DELETE: Remove item from cart.
 router.delete(
   "/remove/:cartItemId",
   authenticateToken,

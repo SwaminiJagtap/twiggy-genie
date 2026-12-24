@@ -6,6 +6,8 @@ import authRoutes from "./routes/authRoutes.js";
 import cartRoutes from "./routes/cartRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
 import simulatorRoutes from "./routes/simulatorRoutes.js";
+import chatRoutes from "./routes/chatRoutes.js";
+import addressRoutes from "./routes/addressRoutes.js";
 import {
   createMcpServer,
   createMcpTransport,
@@ -32,6 +34,9 @@ app.use("/api/auth", authRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/simulator", simulatorRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/addresses", addressRoutes);
+
 
 // MCP Streamable HTTP endpoint
 app.post("/mcp", async (req, res) => {

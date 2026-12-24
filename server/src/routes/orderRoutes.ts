@@ -5,6 +5,45 @@ import { authenticateToken } from "../middleware/authMiddleware.js";
 
 const router = Router();
 
+
+// Get all orders for the logged-in user
+router.get("/", authenticateToken, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+
+    const { data: orders, error } = await supabase
+      .from("orders")
+      .select(`
+        id,
+        total_amount,
+        status,
+        delivery_address,
+        estimated_delivery_minutes,
+        created_at,
+        updated_at
+      `)
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    return res.status(200).json({
+      success: true,
+      count: orders?.length ?? 0,
+      orders: orders ?? []
+    });
+
+  } catch (error) {
+    console.error("Get orders error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve your orders."
+    });
+  }
+});
+
+
 // Preview order before placing it
 router.post("/preview", authenticateToken, async (req, res) => {
   try {
@@ -110,24 +149,61 @@ router.post("/preview", authenticateToken, async (req, res) => {
     );
 
     // Get user profile
+  
+    // Get user profile (budget and city)
     const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
-      .select("budget, city, delivery_address")
+      .select("budget, city")
       .eq("id", userId)
       .single();
 
     if (profileError) throw profileError;
 
+    // Get the user's default saved delivery address
+    const { data: savedAddress, error: addressError } = await supabase
+      .from("user_addresses")
+      .select(`
+        id,
+        address_type,
+        recipient_name,
+        phone,
+        house_number,
+        building_name,
+        street_area,
+        landmark,
+        city,
+        state,
+        pincode,
+        is_default
+      `)
+      .eq("user_id", userId)
+      .eq("is_default", true)
+      .maybeSingle();
+
+    if (addressError) throw addressError;
+
     // Validate delivery address
-    if (
-      !profile.delivery_address ||
-      profile.delivery_address.trim() === ""
-    ) {
+    if (!savedAddress) {
       return res.status(400).json({
         success: false,
-        message: "Please add your delivery address before placing an order."
+        message: "Please add and select a default delivery address in your profile."
       });
     }
+
+    // Format address for order preview
+    const deliveryAddress = [
+      savedAddress.recipient_name,
+      savedAddress.phone,
+      savedAddress.house_number,
+      savedAddress.building_name,
+      savedAddress.street_area,
+      savedAddress.landmark,
+      savedAddress.city,
+      savedAddress.state,
+      savedAddress.pincode
+    ]
+      .filter(Boolean)
+      .join(", ");
 
     // Check budget when configured
     if (
@@ -173,7 +249,7 @@ router.post("/preview", authenticateToken, async (req, res) => {
       items,
       totalAmount,
       budget: profile.budget,
-      deliveryAddress: profile.delivery_address,
+      deliveryAddress,
       confirmationId: confirmation.id,
       expiresAt: confirmation.expires_at
     });

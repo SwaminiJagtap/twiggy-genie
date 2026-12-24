@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { supabase } from "../config/supabase.js";
@@ -21,7 +22,6 @@ router.post("/register", async (req, res) => {
       budget = 500
     } = req.body;
 
-    // Validate required fields
     if (!name || !email || !password || !diet || !city) {
       return res.status(400).json({
         success: false,
@@ -62,7 +62,6 @@ router.post("/register", async (req, res) => {
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    // Hash the password before saving it
     const passwordHash = await bcrypt.hash(password, 12);
 
     const { data, error } = await supabase
@@ -110,10 +109,15 @@ router.post("/register", async (req, res) => {
     });
   }
 });
+
 // Login an existing user
 router.post("/login", async (req, res) => {
   try {
+    console.log("LOGIN DEBUG 1: Request received");
+
     const { email, password } = req.body;
+
+    console.log("LOGIN DEBUG 2: Credentials received");
 
     if (!email || !password) {
       return res.status(400).json({
@@ -124,11 +128,15 @@ router.post("/login", async (req, res) => {
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
+    console.log("LOGIN DEBUG 3: Starting Supabase query");
+
     const { data: user, error } = await supabase
       .from("user_profiles")
       .select("*")
       .eq("email", normalizedEmail)
       .maybeSingle();
+
+    console.log("LOGIN DEBUG 4: Supabase query completed");
 
     if (error) {
       console.error("Login database error:", error.message);
@@ -146,10 +154,14 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    console.log("LOGIN DEBUG 5: Starting password comparison");
+
     const passwordMatches = await bcrypt.compare(
       password,
       user.password_hash
     );
+
+    console.log("LOGIN DEBUG 6: Password comparison completed");
 
     if (!passwordMatches) {
       return res.status(401).json({
@@ -158,10 +170,14 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    const token = generateToken(user.id);
+
+    console.log("LOGIN DEBUG 7: Token generated");
+
     return res.status(200).json({
       success: true,
       message: "Login successful.",
-      token: generateToken(user.id),
+      token,
       user: {
         id: user.id,
         name: user.name,
@@ -182,6 +198,7 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
 // Get logged-in user's profile
 router.get("/me", authenticateToken, async (req, res) => {
   try {
@@ -206,6 +223,95 @@ router.get("/me", authenticateToken, async (req, res) => {
     });
 
   } catch (error) {
+    console.error("Profile error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Something went wrong."
+    });
+  }
+});
+
+
+// Update logged-in user's profile
+router.put("/me", authenticateToken, async (req, res) => {
+  try {
+    const userId = (req as any).userId;
+
+    const { name, diet, allergens, city, budget } = req.body;
+
+    const allowedDiets = ["veg", "nonveg", "jain", "eggetarian"];
+
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof city !== "string" ||
+      !city.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Name and city are required."
+      });
+    }
+
+    if (!allowedDiets.includes(diet)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid diet preference."
+      });
+    }
+
+    if (!Number.isInteger(budget) || budget <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Budget must be a positive integer."
+      });
+    }
+
+    if (
+      !Array.isArray(allergens) ||
+      !allergens.every(
+        (item: unknown) =>
+          typeof item === "string" && item.trim().length > 0
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Allergies must be an array of valid strings."
+      });
+    }
+
+    const { data: updatedUser, error } = await supabase
+      .from("user_profiles")
+      .update({
+        name: name.trim(),
+        diet,
+        allergens: allergens.map((item: string) => item.trim()),
+        city: city.trim(),
+        budget
+      })
+      .eq("id", userId)
+      .select("id, name, email, diet, allergens, city, budget")
+      .single();
+
+    if (error || !updatedUser) {
+      console.error("Profile update error:", error?.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to update profile."
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: updatedUser
+    });
+
+  } catch (error) {
+    console.error("Profile update error:", error);
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong."
