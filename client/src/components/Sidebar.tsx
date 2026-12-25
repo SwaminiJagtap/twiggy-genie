@@ -15,9 +15,10 @@ import {
   Plus,
   MessageSquare,
   LoaderCircle,
-  Crown,
-  SlidersHorizontal,
   CircleHelp,
+  Trash2,
+  X,
+  MoreHorizontal,
 } from "lucide-react";
 
 import type {
@@ -35,6 +36,8 @@ interface SidebarProps {
   onNewChat: () => void;
   onSelectConversation: (conversation: ChatConversation) => void;
   historyLoading: boolean;
+  onDeleteConversation?: (conversation: ChatConversation) => void;
+  onClearAllConversations?: () => void;
 }
 
 function Sidebar({
@@ -47,23 +50,52 @@ function Sidebar({
   onNewChat,
   onSelectConversation,
   historyLoading,
+  onDeleteConversation,
+  onClearAllConversations,
 }: SidebarProps) {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [historyMenuOpen, setHistoryMenuOpen] = useState(false);
+  const [openChatMenu, setOpenChatMenu] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] =
+    useState<ChatConversation | null>(null);
+
+  const [showClearAllConfirm, setShowClearAllConfirm] = useState(false);
+
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const historyMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleOutsideClick(event: MouseEvent) {
+      const target = event.target as Node;
+
       if (
         accountMenuRef.current &&
-        !accountMenuRef.current.contains(event.target as Node)
+        !accountMenuRef.current.contains(target)
       ) {
         setAccountMenuOpen(false);
+      }
+
+      if (
+        historyMenuRef.current &&
+        !historyMenuRef.current.contains(target)
+      ) {
+        setHistoryMenuOpen(false);
+      }
+
+      if (!(target instanceof Element) ||
+          !target.closest(".history-item-wrapper")) {
+        setOpenChatMenu(null);
       }
     }
 
     function handleEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setAccountMenuOpen(false);
+        setHistoryMenuOpen(false);
+        setOpenChatMenu(null);
+        setDeleteTarget(null);
+        setShowClearAllConfirm(false);
       }
     }
 
@@ -99,12 +131,24 @@ function Sidebar({
         onClick={() => onNavigate(item.id)}
         aria-current={isActive ? "page" : undefined}
       >
-        <Icon size={19} strokeWidth={isActive ? 2.4 : 1.9} />
+        <Icon size={19} strokeWidth={isActive ? 2.3 : 1.9} />
         <span>{item.label}</span>
-
-        {isActive && <ChevronRight className="menu-chevron" size={16} />}
       </button>
     );
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget || !onDeleteConversation) return;
+
+    onDeleteConversation(deleteTarget);
+    setDeleteTarget(null);
+  };
+
+  const confirmClearAll = () => {
+    if (!onClearAllConversations) return;
+
+    onClearAllConversations();
+    setShowClearAllConfirm(false);
   };
 
   const openAccountPage = (page: string) => {
@@ -114,6 +158,7 @@ function Sidebar({
 
   return (
     <aside className="sidebar">
+      {/* Brand */}
       <div className="sidebar-logo">
         <div className="logo-icon">
           <Bot size={25} strokeWidth={2.2} />
@@ -128,54 +173,131 @@ function Sidebar({
         </div>
       </div>
 
+      {/* Navigation and history */}
       <nav className="sidebar-menu" aria-label="Main navigation">
         <p className="menu-heading">MENU</p>
 
         {menuItems.map(renderMenuItem)}
 
+        {/* Chat history header */}
         <div className="chat-history-heading">
-          <p className="menu-heading">CHAT HISTORY</p>
+          <p className="menu-heading">RECENTS</p>
 
-          <button
-            type="button"
-            className="new-chat-button"
-            onClick={onNewChat}
-            title="Start a new chat"
-            aria-label="Start a new chat"
-          >
-            <Plus size={17} />
-          </button>
+          <div className="history-header-actions">
+            <button
+              type="button"
+              className="history-header-button"
+              onClick={onNewChat}
+              title="New chat"
+              aria-label="New chat"
+            >
+              <Plus size={19} />
+            </button>
+
+            <div className="history-options-container" ref={historyMenuRef}>
+              <button
+                type="button"
+                className="history-header-button"
+                onClick={() => setHistoryMenuOpen((open) => !open)}
+                title="Chat history options"
+                aria-label="Chat history options"
+                aria-expanded={historyMenuOpen}
+              >
+                <MoreHorizontal size={19} />
+              </button>
+
+              {historyMenuOpen && (
+                <div className="history-options-menu">
+                  <button
+                    type="button"
+                    disabled={conversations.length === 0}
+                    onClick={() => {
+                      setHistoryMenuOpen(false);
+                      setShowClearAllConfirm(true);
+                    }}
+                  >
+                    <Trash2 size={16} />
+                    Clear all chats
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
+        {/* Conversation list */}
         <div className="chat-history-list">
           {historyLoading ? (
             <div className="history-empty">
-              <LoaderCircle size={15} className="thinking-spinner" />
+              <LoaderCircle size={16} className="thinking-spinner" />
               <span>Loading chats...</span>
             </div>
           ) : conversations.length === 0 ? (
             <p className="history-empty">No conversations yet</p>
           ) : (
-            conversations.map((conversation) => (
-              <button
-                key={conversation.id}
-                type="button"
-                className={`history-item ${
-                  selectedConversationId === conversation.id ? "active" : ""
-                }`}
-                onClick={() => onSelectConversation(conversation)}
-                title={conversation.title}
-              >
-                <MessageSquare size={16} />
-                <span>{conversation.title}</span>
-              </button>
-            ))
+            conversations.map((conversation) => {
+              const isActive =
+                selectedConversationId === conversation.id;
+
+              return (
+                <div
+                  key={conversation.id}
+                  className={`history-item-wrapper ${
+                    isActive ? "active" : ""
+                  }`}
+                >
+                  <button
+                    type="button"
+                    className="history-item"
+                    onClick={() => {
+                      onSelectConversation(conversation);
+                      setOpenChatMenu(null);
+                    }}
+                    title={conversation.title}
+                  >
+                    <MessageSquare size={16} />
+                    <span>{conversation.title}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className="history-more-button"
+                    title="Conversation options"
+                    aria-label={`Options for ${conversation.title}`}
+                    aria-expanded={openChatMenu === conversation.id}
+                    onClick={() =>
+                      setOpenChatMenu((current) =>
+                        current === conversation.id
+                          ? null
+                          : conversation.id
+                      )
+                    }
+                  >
+                    <MoreHorizontal size={18} />
+                  </button>
+
+                  {openChatMenu === conversation.id && (
+                    <div className="chat-item-options">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenChatMenu(null);
+                          setDeleteTarget(conversation);
+                        }}
+                      >
+                        <Trash2 size={16} />
+                        Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       </nav>
 
-  
-
+      {/* Account section */}
       <div className="sidebar-account-area" ref={accountMenuRef}>
         {accountMenuOpen && (
           <div className="account-popup">
@@ -193,24 +315,6 @@ function Sidebar({
             </div>
 
             <div className="account-popup-divider" />
-
-            <button
-              type="button"
-              className="account-popup-item"
-              onClick={() => openAccountPage("settings")}
-            >
-              <Crown size={19} />
-              <span>Upgrade plan</span>
-            </button>
-
-            <button
-              type="button"
-              className="account-popup-item"
-              onClick={() => openAccountPage("settings")}
-            >
-              <SlidersHorizontal size={19} />
-              <span>Personalization</span>
-            </button>
 
             <button
               type="button"
@@ -235,10 +339,10 @@ function Sidebar({
             <button
               type="button"
               className="account-popup-item"
-              onClick={() => openAccountPage("settings")}
+              onClick={() => openAccountPage("help")}
             >
               <CircleHelp size={19} />
-              <span>Help</span>
+              <span>Help & FAQ</span>
               <ChevronRight className="account-item-chevron" size={15} />
             </button>
 
@@ -279,6 +383,88 @@ function Sidebar({
           />
         </button>
       </div>
+
+      {/* Delete confirmation */}
+      {deleteTarget && (
+        <div className="chat-confirm-overlay">
+          <div className="chat-confirm-dialog">
+            <button
+              type="button"
+              className="chat-confirm-close"
+              onClick={() => setDeleteTarget(null)}
+              aria-label="Close"
+            >
+              <X size={19} />
+            </button>
+
+            <Trash2 size={25} />
+            <h3>Delete conversation?</h3>
+            <p>
+              Are you sure you want to delete "{deleteTarget.title}"?
+              This will permanently delete its messages too.
+            </p>
+
+            <div className="chat-confirm-actions">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="danger-confirm-button"
+                onClick={confirmDelete}
+                disabled={!onDeleteConversation}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Clear all confirmation */}
+      {showClearAllConfirm && (
+        <div className="chat-confirm-overlay">
+          <div className="chat-confirm-dialog">
+            <button
+              type="button"
+              className="chat-confirm-close"
+              onClick={() => setShowClearAllConfirm(false)}
+              aria-label="Close"
+            >
+              <X size={19} />
+            </button>
+
+            <Trash2 size={25} />
+            <h3>Clear all chat history?</h3>
+            <p>
+              This will permanently delete all your conversations
+              and their messages. This action cannot be undone.
+            </p>
+
+            <div className="chat-confirm-actions">
+              <button
+                type="button"
+                onClick={() => setShowClearAllConfirm(false)}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="danger-confirm-button"
+                onClick={confirmClearAll}
+                disabled={!onClearAllConversations}
+              >
+                Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

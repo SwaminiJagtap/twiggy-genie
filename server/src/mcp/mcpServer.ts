@@ -145,12 +145,14 @@ export function createMcpServer(userId: string) {
 
 
   // TOOL 2: Get Restaurant Menu
+
+  // TOOL 2: Get Restaurant Menu
   server.registerTool(
     "get_menu",
     {
       title: "Get Restaurant Menu",
       description:
-        "Get dishes from a restaurant. ALWAYS enforce the authenticated user's saved dietary preference. Never return dishes that violate the user's diet. Supports price, spice and Jain-friendly filters.",
+        "Get dishes from a restaurant. Pass the exact restaurant database ID returned by search_restaurants (for example R001), or its exact restaurant name. Never create or guess a restaurant ID. ALWAYS enforce the authenticated user's saved dietary preference.",
       inputSchema: {
         restaurantId: z.string().min(1),
         diet: z.enum(["veg", "nonveg", "jain", "eggetarian"]).optional(),
@@ -159,9 +161,45 @@ export function createMcpServer(userId: string) {
         jainFriendly: z.boolean().optional()
       }
     },
-    async ({ restaurantId, diet, maxPrice, maxSpiceLevel, jainFriendly }) => {
+    async ({ restaurantId, maxPrice, maxSpiceLevel, jainFriendly }) => {
       try {
-        // Always read the user's saved dietary preference.
+        const input = restaurantId.trim();
+
+        // Resolve the restaurant using its database ID or exact name.
+        let restaurantQuery = supabase
+          .from("restaurants")
+          .select("id, name")
+          .eq("id", input);
+
+        let { data: restaurant, error: restaurantError } =
+          await restaurantQuery.maybeSingle();
+
+        if (restaurantError) throw restaurantError;
+
+        if (!restaurant) {
+          const { data: matches, error: nameError } = await supabase
+            .from("restaurants")
+            .select("id, name")
+            .ilike("name", input);
+
+          if (nameError) throw nameError;
+
+          if (!matches || matches.length === 0) {
+            throw new Error(
+              `Restaurant "${input}" was not found. Search restaurants first and use the returned restaurant ID.`
+            );
+          }
+
+          if (matches.length > 1) {
+            throw new Error(
+              `Multiple restaurants match "${input}". Please select a restaurant from the search results.`
+            );
+          }
+
+          restaurant = matches[0];
+        }
+
+        // Always enforce the authenticated user's saved dietary preference.
         const { data: profile, error: profileError } = await supabase
           .from("user_profiles")
           .select("diet")
@@ -174,11 +212,10 @@ export function createMcpServer(userId: string) {
 
         const userDiet = String(profile.diet || "veg").toLowerCase();
 
-        // Never allow Gemini's optional diet argument to override the profile.
         let query = supabase
           .from("dishes")
           .select("*")
-          .eq("restaurant_id", restaurantId.trim());
+          .eq("restaurant_id", restaurant.id);
 
         if (userDiet === "veg") {
           query = query.eq("veg_type", "veg");
@@ -212,12 +249,21 @@ export function createMcpServer(userId: string) {
 
         if (error) throw error;
 
+        console.log("GET_MENU RESULTS:", {
+          restaurantId: restaurant.id,
+          restaurantName: restaurant.name,
+          userDiet,
+          count: data?.length,
+          firstDish: data?.[0]?.name
+        });
+
         return {
           content: [{
             type: "text",
             text: JSON.stringify({
               success: true,
-              restaurantId,
+              restaurantId: restaurant.id,
+              restaurantName: restaurant.name,
               appliedDiet: userDiet,
               count: data.length,
               dishes: data

@@ -1,0 +1,722 @@
+[
+  {
+    "id": "R001",
+    "name": "Chaat Hub 1",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R002",
+    "name": "Dosa Express 2",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R003",
+    "name": "Royal Point 3",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R004",
+    "name": "Royal Corner 4",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R005",
+    "name": "Tadka Junction 5",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R006",
+    "name": "Sweet House 6",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R007",
+    "name": "Dosa Junction 7",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R008",
+    "name": "Dosa Cafe 8",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R009",
+    "name": "Dragon Express 9",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R010",
+    "name": "Tiffin Hub 10",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R011",
+    "name": "Desi Darbar 11",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R012",
+    "name": "Desi House 12",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R013",
+    "name": "Spice Junction 13",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R014",
+    "name": "Urban Kitchen 14",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R015",
+    "name": "Spice Kitchen 15",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R016",
+    "name": "Spice Kitchen 16",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R017",
+    "name": "Masala Kitchen 17",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R018",
+    "name": "Masala Junction 18",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R019",
+    "name": "Royal Co 19",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R020",
+    "name": "Green House 20",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R021",
+    "name": "Dosa Cafe 21",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R022",
+    "name": "Tiffin Express 22",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R023",
+    "name": "Chaat Point 23",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R024",
+    "name": "Urban Darbar 24",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R025",
+    "name": "Dosa Co 25",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R026",
+    "name": "Urban Co 26",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R027",
+    "name": "Sweet House 27",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R028",
+    "name": "Urban Express 28",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R029",
+    "name": "Tadka Junction 29",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R030",
+    "name": "Green Express 30",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R031",
+    "name": "Biryani Express 31",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R032",
+    "name": "Dosa Point 32",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R033",
+    "name": "Tadka Express 33",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R034",
+    "name": "Chaat Darbar 34",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R035",
+    "name": "Dosa Point 35",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R036",
+    "name": "Sweet Kitchen 36",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R037",
+    "name": "Urban Co 37",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R038",
+    "name": "Dosa Point 38",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R039",
+    "name": "Sweet Kitchen 39",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R040",
+    "name": "Sweet Express 40",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R041",
+    "name": "Dosa House 41",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R042",
+    "name": "Biryani Co 42",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R043",
+    "name": "Grill Co 43",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R044",
+    "name": "Chaat Corner 44",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R045",
+    "name": "Chaat Corner 45",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R046",
+    "name": "Royal Kitchen 46",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R047",
+    "name": "Coastal Point 47",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R048",
+    "name": "Chaat House 48",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R049",
+    "name": "Chaat House 49",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R050",
+    "name": "Spice Point 50",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R051",
+    "name": "Dosa Junction 51",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R052",
+    "name": "Urban Junction 52",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R053",
+    "name": "Dosa Cafe 53",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R054",
+    "name": "Tiffin Corner 54",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R055",
+    "name": "Desi Cafe 55",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R056",
+    "name": "Tadka Cafe 56",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R057",
+    "name": "Tadka Co 57",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R058",
+    "name": "Dosa Darbar 58",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R059",
+    "name": "Grill Cafe 59",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R060",
+    "name": "Masala House 60",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R061",
+    "name": "Royal Darbar 61",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R062",
+    "name": "Dragon Point 62",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R063",
+    "name": "Tiffin Darbar 63",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R064",
+    "name": "Spice House 64",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R065",
+    "name": "Desi Darbar 65",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R066",
+    "name": "Dragon Hub 66",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R067",
+    "name": "Dragon Hub 67",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R068",
+    "name": "Masala Cafe 68",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R069",
+    "name": "Dragon Kitchen 69",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R070",
+    "name": "Biryani Hub 70",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R071",
+    "name": "Tiffin Cafe 71",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R072",
+    "name": "Biryani Cafe 72",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R073",
+    "name": "Tadka Cafe 73",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R074",
+    "name": "Desi Kitchen 74",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R075",
+    "name": "Coastal Corner 75",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R076",
+    "name": "Tiffin Express 76",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R077",
+    "name": "Green Cafe 77",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R078",
+    "name": "Tadka Junction 78",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R079",
+    "name": "Spice Kitchen 79",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R080",
+    "name": "Sweet Point 80",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R081",
+    "name": "Sweet Kitchen 81",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R082",
+    "name": "Green Hub 82",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R083",
+    "name": "Dragon Point 83",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R084",
+    "name": "Tadka Point 84",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R085",
+    "name": "Sweet Corner 85",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R086",
+    "name": "Tadka Co 86",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R087",
+    "name": "Dosa Co 87",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R088",
+    "name": "Masala Express 88",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R089",
+    "name": "Spice Express 89",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R090",
+    "name": "Tiffin Junction 90",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R091",
+    "name": "Sweet Junction 91",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R092",
+    "name": "Chaat Darbar 92",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R093",
+    "name": "Biryani Express 93",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R094",
+    "name": "Spice House 94",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R095",
+    "name": "Urban Express 95",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R096",
+    "name": "Biryani Hub 96",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R097",
+    "name": "Dosa Junction 97",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R098",
+    "name": "Dosa Junction 98",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R099",
+    "name": "Coastal Co 99",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R100",
+    "name": "Masala Point 100",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R101",
+    "name": "Dosa Darbar 101",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R102",
+    "name": "Coastal Express 102",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R103",
+    "name": "Green Cafe 103",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R104",
+    "name": "Chaat Express 104",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R105",
+    "name": "Spice Junction 105",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R106",
+    "name": "Tadka House 106",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R107",
+    "name": "Masala Express 107",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R108",
+    "name": "Grill Darbar 108",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R109",
+    "name": "Urban Junction 109",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R110",
+    "name": "Urban Darbar 110",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R111",
+    "name": "Sweet Co 111",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R112",
+    "name": "Coastal Corner 112",
+    "cuisine": "Seafood",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R113",
+    "name": "Coastal Kitchen 113",
+    "cuisine": "North Indian",
+    "image_url": "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800"
+  },
+  {
+    "id": "R114",
+    "name": "Coastal Point 114",
+    "cuisine": "South Indian",
+    "image_url": "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=800"
+  },
+  {
+    "id": "R115",
+    "name": "Urban Point 115",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  },
+  {
+    "id": "R116",
+    "name": "Tiffin Co 116",
+    "cuisine": "Biryani",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R117",
+    "name": "Dragon Corner 117",
+    "cuisine": "Street Food",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R118",
+    "name": "Biryani Corner 118",
+    "cuisine": "Healthy",
+    "image_url": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800"
+  },
+  {
+    "id": "R119",
+    "name": "Urban Kitchen 119",
+    "cuisine": "Desserts",
+    "image_url": "https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800"
+  },
+  {
+    "id": "R120",
+    "name": "Urban Point 120",
+    "cuisine": "Chinese",
+    "image_url": "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800"
+  }
+]

@@ -236,73 +236,106 @@ function ChatWindow({
     void handleSendMessage();
   }
 
-  function renderRestaurantCards(restaurants: any[]) {
-    if (!restaurants?.length) return null;
 
-    return (
-      <div className="genie-result-section">
-        <h3 className="genie-result-heading">
-          <Utensils size={17} />
-          Restaurants for you
-        </h3>
+function renderRestaurantCards(restaurants: any[]) {
+  if (!restaurants?.length) return null;
 
-        <div className="genie-card-list">
-          {restaurants.map((restaurant, index) => (
-            <article
-              className="genie-food-card restaurant-result-card"
-              key={restaurant.id ?? index}
-            >
-              {restaurant.image_url ? (
-                <img
-                  src={restaurant.image_url}
-                  alt={getRestaurantName(restaurant)}
-                  className="genie-food-image"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="genie-image-placeholder">
-                  <Utensils size={28} />
-                </div>
-              )}
+  // Remove duplicate restaurants
+  const uniqueRestaurants = Array.from(
+    new Map(
+      restaurants.map((restaurant) => [
+        restaurant.id ??
+          getRestaurantName(restaurant).trim().toLowerCase(),
+        restaurant,
+      ])
+    ).values()
+  );
 
-              <div className="genie-food-details">
-                <h4>{getRestaurantName(restaurant)}</h4>
+  // Display maximum 6 restaurants
+  const displayedRestaurants = uniqueRestaurants.slice(0, 6);
 
-                <p>
-                  {getText(
-                    restaurant.cuisine ??
-                    restaurant.cuisine_type,
-                    "Delicious food"
-                  )}
-                </p>
+  return (
+    <div className="genie-result-section">
+      <h3 className="genie-result-heading">
+        <Utensils size={17} />
+        Restaurants for you
+      </h3>
 
-                <div className="genie-food-meta">
-                  {restaurant.rating != null && (
-                    <span>
-                      <Star size={13} />
-                      {restaurant.rating}
-                    </span>
-                  )}
-
-                  {(restaurant.delivery_time ||
-                    restaurant.delivery_time_minutes) && (
-                    <span>
-                      <Clock size={13} />
-                      {restaurant.delivery_time ??
-                        `${restaurant.delivery_time_minutes} min`}
-                    </span>
-                  )}
-                </div>
+      <div className="genie-card-list">
+        {displayedRestaurants.map((restaurant, index) => (
+          <article
+            className="genie-food-card restaurant-result-card"
+            key={
+              restaurant.id ??
+              getRestaurantName(restaurant) ??
+              index
+            }
+          >
+            {restaurant.image_url ? (
+              <img
+                src={restaurant.image_url}
+                alt={getRestaurantName(restaurant)}
+                className="genie-food-image"
+                loading="lazy"
+              />
+            ) : (
+              <div className="genie-image-placeholder">
+                <Utensils size={28} />
               </div>
-            </article>
-          ))}
-        </div>
+            )}
+
+            <div className="genie-food-details">
+              <h4>{getRestaurantName(restaurant)}</h4>
+
+              <p>
+                {getText(
+                  restaurant.cuisine ??
+                    restaurant.cuisine_type,
+                  "Delicious food"
+                )}
+              </p>
+
+              <div className="genie-food-meta">
+                {restaurant.rating != null && (
+                  <span>
+                    <Star size={13} />
+                    {restaurant.rating}
+                  </span>
+                )}
+
+                {(restaurant.delivery_time ||
+                  restaurant.delivery_time_minutes) && (
+                  <span>
+                    <Clock size={13} />
+                    {restaurant.delivery_time ??
+                      `${restaurant.delivery_time_minutes} min`}
+                  </span>
+                )}
+              </div>
+            </div>
+          </article>
+        ))}
       </div>
-    );
-  }
+    </div>
+  );
+}
+
 
   function renderDishCards(dishes: any[]) {
     if (!dishes?.length) return null;
+
+    // Remove exact duplicate records. Keep different prices/variants separate.
+    const uniqueDishes = Array.from(
+      new Map(
+        dishes.map((dish) => {
+          const variant = getText(
+            dish.variant ?? dish.size ?? dish.portion ?? dish.food_type
+          ).trim().toLowerCase();
+          const key = `${getText(dish.name).trim().toLowerCase()}-${getPrice(dish)}-${variant}`;
+          return [key, dish] as const;
+        })
+      ).values()
+    );
 
     return (
       <div className="genie-result-section">
@@ -312,7 +345,7 @@ function ChatWindow({
         </h3>
 
         <div className="genie-card-list">
-          {dishes.map((dish, index) => (
+          {uniqueDishes.map((dish, index) => (
             <article
               className="genie-food-card dish-result-card"
               key={dish.id ?? index}
@@ -349,7 +382,7 @@ function ChatWindow({
                     disabled={loading || messagesLoading}
                     onClick={() =>
                       void handleSendMessage(
-                        `Add ${getText(dish.name)} to my cart`
+                        `Add the dish with ID ${getText(dish.id)} and name ${getText(dish.name)} to my cart. Use this exact dishId; do not search the menu again.`
                       )
                     }
                   >
@@ -375,6 +408,7 @@ function ChatWindow({
       [];
 
     const total =
+      preview.totalAmount ??
       preview.total ??
       preview.total_amount ??
       preview.grand_total ??
@@ -382,6 +416,7 @@ function ChatWindow({
 
     const subtotal = preview.subtotal;
     const deliveryFee =
+      preview.deliveryFee ??
       preview.delivery_fee ??
       preview.delivery_charge;
 
@@ -407,7 +442,7 @@ function ChatWindow({
               >
                 <div>
                   <strong>
-                    {getText(item.name ?? item.dish_name, "Item")}
+                    {getText(item.dishName ?? item.name ?? item.dish_name, "Item")}
                   </strong>
                   <span>
                     Qty: {item.quantity ?? 1}
@@ -417,6 +452,7 @@ function ChatWindow({
                 <strong>
                   {getPrice({
                     price:
+                      item.subtotal ??
                       item.total_price ??
                       item.line_total ??
                       item.price,
@@ -450,15 +486,15 @@ function ChatWindow({
           )}
         </div>
 
-        {preview.delivery_address && (
+        {(preview.deliveryAddress ?? preview.delivery_address) && (
           <div className="genie-preview-address">
             <MapPin size={16} />
             <span>
-              {typeof preview.delivery_address === "string"
-                ? preview.delivery_address
+              {typeof (preview.deliveryAddress ?? preview.delivery_address) === "string"
+                ? (preview.deliveryAddress ?? preview.delivery_address)
                 : getText(
-                    preview.delivery_address.address ??
-                    preview.delivery_address.full_address
+                    (preview.deliveryAddress ?? preview.delivery_address).address ??
+                    (preview.deliveryAddress ?? preview.delivery_address).full_address
                   )}
             </span>
           </div>

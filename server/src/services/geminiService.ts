@@ -264,6 +264,10 @@ export async function runGenieChat(args: ChatArguments) {
       orderPreview: null
     };
 
+    // A cart action response should not repeat cards from an earlier menu/search
+    // tool call made during the same Gemini turn.
+    let cartMutationOccurred = false;
+
     // Load server-controlled confirmation state.
     const { data: session, error: sessionError } = await supabase
       .from("chat_sessions")
@@ -589,13 +593,13 @@ export async function runGenieChat(args: ChatArguments) {
             const parsedResult = parseJson(resultText);
 
             if (parsedResult?.success) {
-              if (toolName === "search_restaurants") {
+              if (toolName === "search_restaurants" && !cartMutationOccurred) {
                 uiData.restaurants.push(
                   ...(parsedResult.restaurants || [])
                 );
               }
 
-              if (toolName === "get_menu") {
+              if (toolName === "get_menu" && !cartMutationOccurred) {
                 uiData.dishes.push(
                   ...(parsedResult.dishes || [])
                 );
@@ -622,6 +626,11 @@ export async function runGenieChat(args: ChatArguments) {
             CART_MUTATION_TOOLS.has(toolName) &&
             !result.isError
           ) {
+            cartMutationOccurred = true;
+            uiData.restaurants = [];
+            uiData.dishes = [];
+            uiData.orderPreview = null;
+
             const { error: clearError } = await supabase
               .from("chat_sessions")
               .update({

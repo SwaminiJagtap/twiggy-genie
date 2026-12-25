@@ -9,6 +9,7 @@ import RestaurantPage from "./components/RestaurantPage";
 import AuthPage from "./components/AuthPage";
 import ProfilePage from "./components/ProfilePage";
 import OrdersPage from "./components/OrdersPage";
+import SettingsPage from "./components/SettingsPage";
 
 import {
   getToken,
@@ -16,6 +17,8 @@ import {
   logoutUser,
   getChatConversations,
   createChatConversation,
+  deleteChatConversation,
+  deleteAllChatConversations,
   type User,
   type ChatConversation,
 } from "./services/api";
@@ -35,6 +38,7 @@ function App() {
 
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  // Load chat history
   const loadConversations = useCallback(async () => {
     setHistoryLoading(true);
 
@@ -62,6 +66,7 @@ function App() {
     }
   }, [user, loadConversations]);
 
+  // Create a new chat
   const handleNewChat = async () => {
     try {
       const conversation = await createChatConversation();
@@ -75,6 +80,7 @@ function App() {
       setActivePage("chat");
     } catch (error) {
       console.error("Unable to create conversation:", error);
+
       alert(
         error instanceof Error
           ? error.message
@@ -83,11 +89,62 @@ function App() {
     }
   };
 
+  // Select an existing chat
   const handleSelectConversation = (conversation: ChatConversation) => {
     setSelectedConversation(conversation);
     setActivePage("chat");
   };
 
+  // Delete one conversation
+  const handleDeleteConversation = async (
+    conversation: ChatConversation
+  ) => {
+    try {
+      await deleteChatConversation(conversation.id);
+
+      const remainingConversations = conversations.filter(
+        (item) => item.id !== conversation.id
+      );
+
+      setConversations(remainingConversations);
+
+      if (selectedConversation?.id === conversation.id) {
+        const nextConversation = remainingConversations[0] || null;
+
+        setSelectedConversation(nextConversation);
+        setActivePage(nextConversation ? "chat" : "home");
+      }
+    } catch (error) {
+      console.error("Unable to delete conversation:", error);
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to delete this chat."
+      );
+    }
+  };
+
+  // Delete all conversations
+  const handleClearAllConversations = async () => {
+    try {
+      await deleteAllChatConversations();
+
+      setConversations([]);
+      setSelectedConversation(null);
+      setActivePage("home");
+    } catch (error) {
+      console.error("Unable to clear chat history:", error);
+
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to clear chat history."
+      );
+    }
+  };
+
+  // Navigate between pages
   const handleNavigate = (page: string) => {
     if (page === "chat" && !selectedConversation) {
       void handleNewChat();
@@ -97,10 +154,12 @@ function App() {
     setActivePage(page);
   };
 
+  // Refresh conversation history after a chat update
   const handleConversationUpdated = () => {
     void loadConversations();
   };
 
+  // Listen for the open chat event
   useEffect(() => {
     const openChat = () => {
       if (selectedConversation) {
@@ -117,6 +176,7 @@ function App() {
     };
   }, [selectedConversation]);
 
+  // Login
   function handleLogin(loggedInUser: User) {
     setUser(loggedInUser);
     setActivePage("home");
@@ -124,6 +184,7 @@ function App() {
     setSelectedConversation(null);
   }
 
+  // Logout
   function handleLogout() {
     logoutUser();
     setUser(null);
@@ -148,6 +209,8 @@ function App() {
         onNewChat={handleNewChat}
         onSelectConversation={handleSelectConversation}
         historyLoading={historyLoading}
+        onDeleteConversation={handleDeleteConversation}
+        onClearAllConversations={handleClearAllConversations}
       />
 
       <div className="main-content">
@@ -168,13 +231,8 @@ function App() {
         {activePage === "profile" && (
           <ProfilePage user={user} onUserUpdated={setUser} />
         )}
-
-        {activePage === "settings" && (
-          <main className="chat-window">
-            <h2>Settings</h2>
-            <p>Manage your application settings.</p>
-          </main>
-        )}
+        
+          {activePage === "settings" && <SettingsPage />}
       </div>
 
       <CartPanel />

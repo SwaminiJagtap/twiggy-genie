@@ -110,6 +110,138 @@ router.get(
   }
 );
 
+
+// DELETE ONE CONVERSATION
+router.delete(
+  "/conversations/:id",
+  authenticateToken,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = getUserId(req);
+      const conversationId = req.params.id;
+
+      if (!userId) {
+        return res.status(401).json({
+          success: false,
+          message: "User authentication failed."
+        });
+      }
+
+      // Verify that this conversation belongs to the logged-in user.
+      const { data: conversation, error: findError } = await supabase
+        .from("chat_conversations")
+        .select("id")
+        .eq("id", conversationId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (findError) throw findError;
+
+      if (!conversation) {
+        return res.status(404).json({
+          success: false,
+          message: "Conversation not found."
+        });
+      }
+
+      // Delete all messages in this conversation first.
+      const { error: messagesError } = await supabase
+        .from("chat_messages")
+        .delete()
+        .eq("conversation_id", conversationId)
+        .eq("user_id", userId);
+
+      if (messagesError) throw messagesError;
+
+      // Delete the conversation.
+      const { error: deleteError } = await supabase
+        .from("chat_conversations")
+        .delete()
+        .eq("id", conversationId)
+        .eq("user_id", userId);
+
+      if (deleteError) throw deleteError;
+
+      return res.status(200).json({
+        success: true,
+        message: "Conversation deleted successfully."
+      });
+    } catch (error) {
+      console.error("Delete conversation error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to delete conversation."
+      });
+    }
+  }
+);
+
+// DELETE ALL CONVERSATIONS
+router.delete(
+  "/conversations",
+  authenticateToken,
+  async (req: Request, res: Response) => {
+    try {
+      const userId = getUserId(req);
+
+      if (!userId) {
+        return res.status(401).json({
+          success: false,
+          message: "User authentication failed."
+        });
+      }
+
+      // Get only this user's conversations.
+      const { data: conversations, error: findError } = await supabase
+        .from("chat_conversations")
+        .select("id")
+        .eq("user_id", userId);
+
+      if (findError) throw findError;
+
+      const conversationIds = (conversations || []).map((item) => item.id);
+
+      if (conversationIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          message: "Chat history is already empty."
+        });
+      }
+
+      // Delete all associated messages.
+      const { error: messagesError } = await supabase
+        .from("chat_messages")
+        .delete()
+        .eq("user_id", userId)
+        .in("conversation_id", conversationIds);
+
+      if (messagesError) throw messagesError;
+
+      // Delete all conversations belonging to this user.
+      const { error: deleteError } = await supabase
+        .from("chat_conversations")
+        .delete()
+        .eq("user_id", userId);
+
+      if (deleteError) throw deleteError;
+
+      return res.status(200).json({
+        success: true,
+        message: "All conversations deleted successfully."
+      });
+    } catch (error) {
+      console.error("Clear chat history error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to clear chat history."
+      });
+    }
+  }
+);
+
+
 // GET MESSAGES FOR ONE CONVERSATION
 router.get(
   "/conversations/:id/messages",

@@ -312,7 +312,7 @@ export async function getChatMessages(
   return data.messages;
 }
 
-// Delete a conversation
+// Delete one chat conversation
 export async function deleteChatConversation(
   conversationId: string
 ): Promise<void> {
@@ -323,6 +323,15 @@ export async function deleteChatConversation(
     }
   );
 }
+
+// Delete all chat conversations
+export async function deleteAllChatConversations(): Promise<void> {
+  await apiRequest("/chat/conversations", {
+    method: "DELETE",
+  });
+}
+
+
 
 // Get restaurants by city
 export async function getRestaurantsByCity(
