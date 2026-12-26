@@ -218,8 +218,10 @@ export async function runGenieChat(args: ChatArguments) {
     version: "1.0.0"
   });
 
-  const transport = new StreamableHTTPClientTransport(
-    new URL("http://localhost:5000/mcp"),
+ const MCP_URL = process.env.MCP_SERVER_URL || "http://localhost:5000/mcp";
+
+const transport = new StreamableHTTPClientTransport(
+  new URL(MCP_URL),
     {
       requestInit: {
         headers: {
